@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Finding, ScanReport, Vulnerability } from '../types.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 interface SarifLocation {
   uri: string;
@@ -17,10 +17,15 @@ function parseEvidence(evidence: string): SarifLocation | null {
 
 function levelFor(finding: Finding, vuln: Vulnerability): 'error' | 'warning' | 'note' {
   if (finding.functionReachability === 'reachable_function') return 'error';
-  if (finding.reachability === 'reachable_package') {
-    if (vuln.severity === 'CRITICAL' || vuln.severity === 'HIGH') return 'error';
-    return 'warning';
-  }
+  if (vuln.priority === 'critical' || vuln.priority === 'high') return 'error';
+  if (vuln.priority === 'medium') return 'warning';
+  if (finding.reachability === 'reachable_package') return 'warning';
+  return 'note';
+}
+
+function malwareLevel(severity: string): 'error' | 'warning' | 'note' {
+  if (severity === 'critical' || severity === 'high') return 'error';
+  if (severity === 'medium') return 'warning';
   return 'note';
 }
 
@@ -31,21 +36,21 @@ export function toSarif(report: ScanReport): Record<string, unknown> {
     .relative(report.project.path, report.project.lockfile)
     .replace(/\\/g, '/');
 
+  const addRule = (id: string, description: string, helpUri?: string): void => {
+    if (rules.has(id)) return;
+    rules.set(id, {
+      id,
+      name: id.replace(/[^A-Za-z0-9]+/g, '_'),
+      shortDescription: { text: description || id },
+      fullDescription: { text: description || id },
+      ...(helpUri ? { helpUri } : {}),
+      properties: { tags: ['security', 'supply-chain'] },
+    });
+  };
+
   for (const finding of report.findings) {
     for (const vuln of finding.vulnerabilities) {
-      if (!rules.has(vuln.id)) {
-        rules.set(vuln.id, {
-          id: vuln.id,
-          name: vuln.id.replace(/[^A-Za-z0-9]+/g, '_'),
-          shortDescription: { text: vuln.summary || vuln.id },
-          fullDescription: { text: vuln.summary || vuln.id },
-          helpUri: vuln.references[0],
-          properties: {
-            severity: vuln.severity,
-            tags: ['security', 'supply-chain'],
-          },
-        });
-      }
+      addRule(vuln.id, vuln.summary || vuln.id, vuln.references[0]);
 
       const location = finding.evidence
         .map(parseEvidence)
@@ -55,7 +60,7 @@ export function toSarif(report: ScanReport): Record<string, unknown> {
         ruleId: vuln.id,
         level: levelFor(finding, vuln),
         message: {
-          text: `${finding.package}@${finding.version}: ${vuln.summary || vuln.id} | package: ${finding.reachability}, function: ${finding.functionReachability}`,
+          text: `${finding.package}@${finding.version}: ${vuln.summary || vuln.id} | package: ${finding.reachability}, function: ${vuln.symbolReachability}, priority: ${vuln.priority}`,
         },
         locations: [
           {
@@ -72,10 +77,52 @@ export function toSarif(report: ScanReport): Record<string, unknown> {
           package: finding.package,
           version: finding.version,
           severity: vuln.severity,
+          priority: vuln.priority,
+          riskScore: vuln.riskScore,
           reachability: finding.reachability,
           functionReachability: finding.functionReachability,
-          symbols: finding.vulnerableSymbols.map((symbol) => symbol.name),
+          symbolReachability: vuln.symbolReachability,
+          symbols: vuln.symbols.map((symbol) => symbol.name),
           fixedVersions: vuln.fixedVersions,
+          cve: vuln.cve,
+          malicious: vuln.malicious,
+          epss: vuln.epss,
+          epssPercentile: vuln.epssPercentile,
+          inKev: vuln.inKev,
+          kevRansomware: vuln.kevRansomware,
+        },
+      });
+    }
+
+    for (const signal of finding.malwareSignals) {
+      const ruleId = `reach/malware/${signal.id}`;
+      addRule(ruleId, signal.message);
+      results.push({
+        ruleId,
+        level: malwareLevel(signal.severity),
+        message: {
+          text: `${finding.package}@${finding.version}: ${signal.message}`,
+        },
+        locations: [
+          {
+            physicalLocation: {
+              artifactLocation: {
+                uri: signal.file
+                  ? `node_modules/${finding.package}/${signal.file}`
+                  : `node_modules/${finding.package}/package.json`,
+              },
+              ...(signal.line ? { region: { startLine: signal.line } } : {}),
+            },
+          },
+        ],
+        partialFingerprints: {
+          primaryLocationLineHash: `${finding.package}@${finding.version}:malware:${signal.id}`,
+        },
+        properties: {
+          package: finding.package,
+          version: finding.version,
+          severity: signal.severity,
+          kind: 'malware',
         },
       });
     }
@@ -90,7 +137,7 @@ export function toSarif(report: ScanReport): Record<string, unknown> {
           driver: {
             name: 'reach',
             version: VERSION,
-            informationUri: 'https://github.com/',
+            informationUri: 'https://github.com/2755579/reach-scanner',
             rules: [...rules.values()],
           },
         },

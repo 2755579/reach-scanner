@@ -1,5 +1,5 @@
 name: reach
-description: Package and function-level reachability scanner for npm dependencies
+description: Function-level reachability, exploitability prioritization, and malicious-package detection for npm
 author: reach
 branding:
   icon: shield
@@ -14,8 +14,16 @@ inputs:
     description: Infer vulnerable symbols via patch diff and analyze function-level calls
     required: false
     default: "true"
+  enrich:
+    description: Enrich findings with EPSS and CISA KEV intelligence
+    required: false
+    default: "true"
+  malware:
+    description: Run static malicious-package heuristics
+    required: false
+    default: "true"
   fail-on:
-    description: "Fail the step when reachable vulnerabilities exist: none | reachable | function"
+    description: "Fail the step when findings match: none | reachable | function | critical | high | kev | malicious"
     required: false
     default: "none"
   sarif-file:
@@ -26,6 +34,10 @@ inputs:
     description: Path for the JSON report
     required: false
     default: "reach-report.json"
+  vex-file:
+    description: Path for the OpenVEX 0.2.0 document
+    required: false
+    default: "reach.vex.json"
 
 runs:
   using: composite
@@ -42,9 +54,12 @@ runs:
       run: |
         ARGS=()
         if [ "${{ inputs.deep }}" = "true" ]; then ARGS+=(--deep); fi
+        if [ "${{ inputs.enrich }}" = "false" ]; then ARGS+=(--no-enrich); fi
+        if [ "${{ inputs.malware }}" = "false" ]; then ARGS+=(--no-malware); fi
         if [ "${{ inputs.fail-on }}" != "none" ]; then ARGS+=(--fail-on "${{ inputs.fail-on }}"); fi
 
         node "${{ github.action_path }}/dist/cli.js" scan "${{ inputs.path }}" \
           --out "${{ inputs.json-file }}" \
           --sarif "${{ inputs.sarif-file }}" \
+          --vex "${{ inputs.vex-file }}" \
           "${ARGS[@]}"

@@ -7,7 +7,7 @@ import type { FunctionReachability } from '../types.js';
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 interface Binding {
-  kind: 'named' | 'default' | 'namespace';
+  kind: 'named' | 'default' | 'namespace' | 'instance';
   pkg: string;
   name?: string;
 }
@@ -122,7 +122,9 @@ function collectRequireBindings(
 function resolveCall(
   node: ts.CallExpression,
   bindings: Map<string, Binding>,
+  depth = 0,
 ): { pkg?: string; symbol?: string; dynamic: boolean } {
+  if (depth > 3) return { dynamic: false };
   const callee = node.expression;
 
   if (ts.isIdentifier(callee)) {
@@ -138,6 +140,13 @@ function resolveCall(
     return { dynamic: false };
   }
 
+  // express().get(...) — resolve through a factory call.
+  if (ts.isPropertyAccessExpression(callee) && ts.isCallExpression(callee.expression)) {
+    const inner = resolveCall(callee.expression, bindings, depth + 1);
+    if (inner.pkg) return { pkg: inner.pkg, symbol: callee.name.text, dynamic: false };
+    return { dynamic: false };
+  }
+
   if (ts.isElementAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
     const binding = bindings.get(callee.expression.text);
     if (!binding) return { dynamic: false };
@@ -150,6 +159,44 @@ function resolveCall(
   }
 
   return { dynamic: false };
+}
+
+/**
+ * Track objects created from a package, e.g. `const app = express()` or
+ * `const router = new Router()`. Method calls on those objects are then
+ * attributed to the package (`app.get` -> `express.get`), which is required to
+ * follow framework-style dispatch into transitive packages.
+ */
+function collectInstanceBindings(
+  sourceFile: ts.SourceFile,
+  bindings: Map<string, Binding>,
+): void {
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const initializer = node.initializer;
+
+      let resolved: { pkg?: string; symbol?: string; dynamic: boolean } | null = null;
+      if (ts.isNewExpression(initializer)) {
+        const callee = initializer.expression;
+        if (ts.isIdentifier(callee)) {
+          const binding = bindings.get(callee.text);
+          if (binding) resolved = { pkg: binding.pkg, symbol: 'default', dynamic: false };
+        } else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
+          const binding = bindings.get(callee.expression.text);
+          if (binding) resolved = { pkg: binding.pkg, symbol: callee.name.text, dynamic: false };
+        }
+      } else if (ts.isCallExpression(initializer)) {
+        resolved = resolveCall(initializer, bindings);
+      }
+
+      if (resolved?.pkg) {
+        bindings.set(node.name.text, { kind: 'instance', pkg: resolved.pkg });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
 }
 
 export async function collectAppCalls(
@@ -182,6 +229,7 @@ export async function collectAppCalls(
     collectImportBindings(sourceFile, filter, bindings);
     collectRequireBindings(sourceFile, filter, bindings);
     if (bindings.size === 0) continue;
+    collectInstanceBindings(sourceFile, bindings);
 
     for (const binding of bindings.values()) imported.add(binding.pkg);
 
@@ -203,16 +251,15 @@ export async function collectAppCalls(
   return { calls, evidence, dynamic, imported };
 }
 
-export async function analyzeCalls(
-  projectPath: string,
+export function analyzeCollectedCalls(
+  info: AppCallInfo,
   packageName: string,
   symbols: string[],
-): Promise<CallAnalysis> {
+): CallAnalysis {
   if (symbols.length === 0) {
     return { functionReachability: 'unknown', matchedSymbols: [], evidence: [] };
   }
 
-  const info = await collectAppCalls(projectPath, new Set([packageName]));
   const called = info.calls.get(packageName) ?? new Set<string>();
   const matched = symbols.filter((symbol) => called.has(symbol));
 
@@ -233,4 +280,13 @@ export async function analyzeCalls(
   }
 
   return { functionReachability: 'unknown', matchedSymbols: [], evidence: [] };
+}
+
+export async function analyzeCalls(
+  projectPath: string,
+  packageName: string,
+  symbols: string[],
+): Promise<CallAnalysis> {
+  const info = await collectAppCalls(projectPath, new Set([packageName]));
+  return analyzeCollectedCalls(info, packageName, symbols);
 }

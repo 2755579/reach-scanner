@@ -3,7 +3,7 @@ import type { ScanReport } from '../types.js';
 import { toSarif } from './sarif.js';
 
 const report: ScanReport = {
-  schemaVersion: '0.3.0',
+  schemaVersion: '0.4.0',
   generatedAt: '2026-11-28T00:00:00.000Z',
   project: {
     path: 'D:/demo',
@@ -17,6 +17,10 @@ const report: ScanReport = {
     notImported: 0,
     unknown: 0,
     functionReachable: 1,
+    critical: 1,
+    kev: 0,
+    malicious: 0,
+    epssHigh: 1,
   },
   findings: [
     {
@@ -29,14 +33,28 @@ const report: ScanReport = {
       symbolSource: 'patch-diff',
       functionReachability: 'reachable_function',
       evidence: ['src/unsafe.js:4 calls lodash.template()'],
+      priority: 'critical',
+      riskScore: 95,
+      malwareSignals: [],
       vulnerabilities: [
         {
           id: 'GHSA-r5fr-rjxr-66jc',
-          aliases: [],
+          aliases: ['CVE-2021-23337'],
+          cve: 'CVE-2021-23337',
           summary: 'Code Injection via template',
           severity: 'HIGH',
           fixedVersions: ['4.17.21'],
           references: ['https://example.com/advisory'],
+          malicious: false,
+          epss: 0.42,
+          epssPercentile: 0.91,
+          inKev: false,
+          kevRansomware: false,
+          symbols: [{ name: 'template', file: 'template.js', change: 'modified' }],
+          symbolSource: 'patch-diff',
+          symbolReachability: 'reachable_function',
+          riskScore: 95,
+          priority: 'critical',
         },
       ],
     },

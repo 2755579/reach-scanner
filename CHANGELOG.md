@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## 0.4.0
+
+- Added EPSS and CISA KEV enrichment with a reachability-weighted risk score (0–100) and priority tiers.
+- Added static malicious-package detection: install scripts, encoded payloads, environment exfiltration, credential access, and obfuscation.
+- Added OpenVEX 0.2.0 output through `--vex`.
+- Added per-advisory symbol mapping and per-advisory function reachability.
+- Added factory and instance call resolution, such as `const app = express(); app.get()`.
+- Added `--fail-on critical`, `--fail-on high`, `--fail-on kev`, and `--fail-on malicious`.
+- Added `--no-enrich`, `--no-malware`, and `REACH_OFFLINE=1`.
+- Withdrawn OSV advisories are now excluded.
+- Expanded the test suite to 21 tests.
+
 ## 0.3.0
 
 - Added SARIF 2.1.0 output (`--sarif`).

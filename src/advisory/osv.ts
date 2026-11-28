@@ -1,4 +1,5 @@
 import type { Severity, Vulnerability } from '../types.js';
+import { extractCve } from './priority.js';
 
 const OSV_BATCH_URL = 'https://api.osv.dev/v1/querybatch';
 const OSV_VULN_URL = 'https://api.osv.dev/v1/vulns';
@@ -18,6 +19,7 @@ interface OsvVulnerability {
   details?: string;
   modified?: string;
   published?: string;
+  withdrawn?: string;
   severity?: Array<{ type: string; score: string }>;
   database_specific?: { severity?: string };
   affected?: OsvAffected[];
@@ -130,15 +132,27 @@ function extractFixedVersions(vuln: OsvVulnerability, packageName?: string): str
 }
 
 function normalize(vuln: OsvVulnerability, packageName?: string): Vulnerability {
+  const aliases = vuln.aliases ?? [];
+  const malicious = /^MAL-/i.test(vuln.id);
+
   return {
     id: vuln.id,
-    aliases: vuln.aliases ?? [],
+    aliases,
+    cve: extractCve({ id: vuln.id, aliases }),
     summary: vuln.summary ?? vuln.details?.slice(0, 200) ?? '',
-    severity: normalizeSeverity(vuln),
+    severity: malicious ? 'CRITICAL' : normalizeSeverity(vuln),
     published: vuln.published,
     modified: vuln.modified,
     fixedVersions: extractFixedVersions(vuln, packageName),
     references: (vuln.references ?? []).map((ref) => ref.url).filter(Boolean),
+    malicious,
+    inKev: false,
+    kevRansomware: false,
+    symbols: [],
+    symbolSource: 'none',
+    symbolReachability: 'unknown',
+    riskScore: 0,
+    priority: 'none',
   };
 }
 
@@ -150,6 +164,14 @@ function fallback(id: string): Vulnerability {
     severity: 'UNKNOWN',
     fixedVersions: [],
     references: [],
+    malicious: /^MAL-/i.test(id),
+    inKev: false,
+    kevRansomware: false,
+    symbols: [],
+    symbolSource: 'none',
+    symbolReachability: 'unknown',
+    riskScore: 0,
+    priority: 'none',
   };
 }
 
@@ -245,10 +267,12 @@ export async function queryOsv(
   for (const [key, ids] of idsByPackage) {
     const separator = key.lastIndexOf('@');
     const packageName = separator > 0 ? key.slice(0, separator) : key;
-    const vulnerabilities = ids.map((id) => {
-      const detail = details.get(id);
-      return detail ? normalize(detail, packageName) : fallback(id);
-    });
+    const vulnerabilities = ids
+      .filter((id) => !details.get(id)?.withdrawn)
+      .map((id) => {
+        const detail = details.get(id);
+        return detail ? normalize(detail, packageName) : fallback(id);
+      });
     if (vulnerabilities.length > 0) results.set(key, vulnerabilities);
   }
 

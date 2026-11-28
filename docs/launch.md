@@ -4,9 +4,9 @@ This document is the promotion plan for `reach`. It is intentionally practical: 
 
 ## Positioning
 
-**One-liner:** `reach` tells you whether a vulnerable npm function is actually reachable from your code, including through transitive packages.
+**One-liner:** `reach` tells you whether a vulnerable npm function is actually reachable from your code — then ranks it with EPSS and CISA KEV, flags malicious packages, and emits OpenVEX.
 
-**Longer version:** SCA tools report vulnerable dependencies. `reach` adds function-level reachability: it diffs the vulnerable and fixed versions, then walks the call graph from your application into dependencies. The result is fewer false positives and evidence you can act on.
+**Longer version:** SCA tools report vulnerable dependencies. `reach` adds function-level reachability: it diffs the vulnerable and fixed versions, then walks the call graph from your application into dependencies. It enriches each advisory with real exploitation data, detects malicious install and runtime behavior, and produces evidence you can act on. The result is fewer false positives and a defensible VEX statement for every finding.
 
 **What it is not:** a replacement for Dependabot, Snyk, or `osv-scanner`. It is a triage layer that runs after them.
 
@@ -31,7 +31,7 @@ This document is the promotion plan for `reach`. It is intentionally practical: 
 - [ ] Description: "Function-level reachability scanner for npm supply-chain vulnerabilities".
 - [ ] Topics: `security`, `supply-chain`, `npm`, `vulnerability-scanner`, `reachability`, `osv`, `sarif`, `github-actions`, `nodejs`, `typescript`.
 - [ ] README has badges, install, quick start, example output, and limitations.
-- [ ] Release `v0.3.0` with the npm tarball attached.
+- [ ] Release `v0.4.0` with the npm tarball attached.
 - [ ] Discussions enabled.
 - [ ] Issue templates visible.
 - [ ] CI green on the default branch.
@@ -45,6 +45,8 @@ This document is the promotion plan for `reach`. It is intentionally practical: 
 > Most dependency scanners tell you a package is vulnerable. They do not tell you whether the vulnerable function is ever called.
 >
 > Reach takes a different approach. It diffs the vulnerable and fixed versions of a package, infers which functions changed, then walks the call graph from your application through package boundaries. If it can prove a path, you get `FUNCTION REACHABLE` with the call chain. If it cannot, it says `unknown` instead of pretending the package is safe.
+>
+> It also prioritizes what is left with EPSS and the CISA KEV catalog, runs static heuristics for malicious install scripts and encoded payloads, and writes OpenVEX so the result can be consumed by other tools.
 >
 > Example: an app calls `express.urlencoded()`. Reach follows `express.urlencoded -> body-parser.urlencoded` and flags the body-parser advisory as reachable, even though body-parser is only a transitive dependency.
 >
