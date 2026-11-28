@@ -1,0 +1,33 @@
+{
+  "name": "reach",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Package-level reachability + OSV vulnerability scanner for npm projects",
+  "bin": {
+    "reach": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "scan": "tsx src/cli.ts scan",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@npmcli/arborist": "^10.0.5",
+    "commander": "^15.1.0",
+    "es-module-lexer": "^3.0.5",
+    "pacote": "^22.0.1",
+    "semver": "^7.8.6",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/semver": "^7.8.0",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
+  }
+}

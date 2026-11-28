@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+*.log
+.reach-cache/
+fixtures/demo-app/reach-report.json
+fixtures/demo-app/reach.sarif

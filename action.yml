@@ -1,0 +1,50 @@
+name: reach
+description: Package and function-level reachability scanner for npm dependencies
+author: reach
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  path:
+    description: Project directory to scan
+    required: false
+    default: "."
+  deep:
+    description: Infer vulnerable symbols via patch diff and analyze function-level calls
+    required: false
+    default: "true"
+  fail-on:
+    description: "Fail the step when reachable vulnerabilities exist: none | reachable | function"
+    required: false
+    default: "none"
+  sarif-file:
+    description: Path for the SARIF 2.1.0 report
+    required: false
+    default: "reach.sarif"
+  json-file:
+    description: Path for the JSON report
+    required: false
+    default: "reach-report.json"
+
+runs:
+  using: composite
+  steps:
+    - name: Build reach
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}"
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run build
+
+    - name: Scan dependencies
+      shell: bash
+      run: |
+        ARGS=()
+        if [ "${{ inputs.deep }}" = "true" ]; then ARGS+=(--deep); fi
+        if [ "${{ inputs.fail-on }}" != "none" ]; then ARGS+=(--fail-on "${{ inputs.fail-on }}"); fi
+
+        node "${{ github.action_path }}/dist/cli.js" scan "${{ inputs.path }}" \
+          --out "${{ inputs.json-file }}" \
+          --sarif "${{ inputs.sarif-file }}" \
+          "${ARGS[@]}"
