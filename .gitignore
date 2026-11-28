@@ -5,3 +5,6 @@ coverage/
 .reach-cache/
 fixtures/demo-app/reach-report.json
 fixtures/demo-app/reach.sarif
+reach-report.json
+reach.sarif
+*.tgz

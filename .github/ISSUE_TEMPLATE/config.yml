@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/2755579/reach-scanner/security/advisories/new
+    about: Please report vulnerabilities privately.
+  - name: Questions and ideas
+    url: https://github.com/2755579/reach-scanner/discussions
+    about: Ask a question or share an idea.

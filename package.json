@@ -1,20 +1,53 @@
 {
-  "name": "reach",
+  "name": "reach-supply-chain",
   "version": "0.3.0",
-  "private": true,
+  "description": "Function-level reachability scanner for npm supply-chain vulnerabilities",
   "type": "module",
-  "description": "Package-level reachability + OSV vulnerability scanner for npm projects",
+  "license": "MIT",
+  "author": "reach contributors",
+  "homepage": "https://github.com/2755579/reach-scanner#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/2755579/reach-scanner.git"
+  },
+  "bugs": {
+    "url": "https://github.com/2755579/reach-scanner/issues"
+  },
+  "keywords": [
+    "security",
+    "supply-chain",
+    "npm",
+    "vulnerability",
+    "reachability",
+    "sca",
+    "osv",
+    "sarif",
+    "github-actions",
+    "nodejs"
+  ],
   "bin": {
     "reach": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "action.yml",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/cli.ts",
     "scan": "tsx src/cli.ts scan",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm test"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@npmcli/arborist": "^10.0.5",
